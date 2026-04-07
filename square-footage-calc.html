@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>房產估價系統 - Allen</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #0f172a; color: #f1f5f9; background-image: radial-gradient(circle at top center, #1e293b 0%, #0f172a 100%); background-attachment: fixed; }
+        .app-container { max-width: 550px; margin: 0 auto; padding: 20px; }
+        @media (max-width: 640px) { .app-container { max-width: 100%; padding: 15px; } }
+        .card { @apply bg-[#1e293b]/90 backdrop-blur-md rounded-[2rem] p-6 mb-5 border border-white/10 shadow-2xl; }
+        .input-group { @apply bg-[#0f172a]/60 p-5 rounded-2xl mb-4 border border-white/5 relative; }
+        input { background-color: #ffffff !important; color: #0f172a !important; font-weight: 900 !important; font-size: 17px !important; border: 2px solid #cbd5e1 !important; border-radius: 14px !important; padding: 10px 14px !important; text-align: right !important; outline: none !important; width: 100% !important; transition: all 0.2s ease !important; }
+        input:focus { border-color: #38bdf8 !important; box-shadow: 0 0 15px rgba(56, 189, 248, 0.4) !important; }
+        label { @apply text-slate-400 font-bold text-xs mb-1.5 block tracking-widest uppercase; }
+        .ping-text { @apply text-sky-400 font-black text-xs mt-1.5 italic text-right block; }
+        .report-box { @apply bg-[#0f172a] p-8 rounded-[2.5rem] shadow-2xl mb-8 border border-white/10 relative overflow-hidden; }
+        .btn-add { @apply flex items-center gap-1 text-sky-400 text-xs font-black px-4 py-1.5 bg-sky-500/10 rounded-full border border-sky-500/20 hover:bg-sky-500 hover:text-white transition-all; }
+        .btn-del { @apply absolute -top-3 -right-3 bg-rose-600 text-white rounded-full w-7 h-7 flex items-center justify-center shadow-xl font-black z-10 border-2 border-[#0f172a]; }
+        .indicator-tag { @apply bg-white/5 border border-white/10 rounded-xl p-2 text-center; }
+    </style>
+</head>
+<body class="py-6 pb-20">
+
+    <div id="app" class="app-container">
+        
+        <div id="capture-area" class="report-box">
+            <div class="relative z-10 text-center">
+                <div class="flex justify-between items-start text-left mb-10">
+                    <div>
+                        <h1 class="text-xl font-black text-white tracking-widest uppercase">估價報表</h1>
+                        <p class="text-[9px] text-sky-400 font-bold tracking-[0.3em]">VALUATION REPORT</p>
+                    </div>
+                    <div class="text-right">
+                        <div class="inline-block bg-sky-500/20 text-sky-400 px-3 py-1 rounded-lg text-[10px] font-black border border-sky-500/30 mb-2">屋齡 {{ age }} 年</div>
+                        <p class="text-[10px] text-slate-500 font-bold uppercase">民國 {{ rocYear }} 年建</p>
+                    </div>
+                </div>
+
+                <div class="mb-10 text-left">
+                    <p class="text-[10px] text-slate-500 font-black mb-2 tracking-[0.2em] uppercase">含車位總價預估</p>
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-6xl font-black text-white tracking-tighter">{{ formatPrice(finalPriceWithParking) }}</span>
+                        <span class="text-2xl font-bold text-sky-400">萬</span>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-3 mt-6">
+                        <div class="indicator-tag">
+                            <p class="text-[9px] text-slate-500 font-bold mb-1">附屬建物比</p>
+                            <p class="text-lg font-black text-white">{{ subRatio }}%</p>
+                        </div>
+                        <div class="indicator-tag border-sky-500/30">
+                            <p class="text-[9px] text-sky-400 font-bold mb-1">公設比</p>
+                            <p class="text-lg font-black text-sky-400">{{ publicRatio }}%</p>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center mt-6 pt-6 border-t border-white/10">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">不含車位價格</span>
+                        <span class="text-2xl font-black text-slate-300">{{ formatPrice(finalPriceWithoutParking) }} 萬</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="bg-black/30 p-4 rounded-3xl border border-white/5 text-center">
+                        <p class="text-[9px] text-slate-500 mb-1 font-bold">建物總坪</p>
+                        <p class="text-base font-black text-white">{{ totalPingsExclParking.toFixed(2) }}</p>
+                    </div>
+                    <div class="bg-black/30 p-4 rounded-3xl border border-white/5 text-center">
+                        <p class="text-[9px] text-slate-500 mb-1 font-bold">車位坪數</p>
+                        <p class="text-base font-black text-white">{{ totalParkingPings.toFixed(2) }}</p>
+                    </div>
+                    <div class="bg-black/30 p-4 rounded-3xl border border-sky-500/30 text-center">
+                        <p class="text-[9px] text-sky-400 mb-1 font-bold">土地持分</p>
+                        <p class="text-base font-black text-sky-400">{{ totalLandPings.toFixed(2) }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card flex items-center justify-between gap-4">
+            <span class="font-black text-slate-200 shrink-0">完成年 (民國)</span>
+            <input type="number" v-model="rocYear" style="width: 100px !important;">
+        </div>
+
+        <div class="card">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="font-black text-white text-lg flex items-center gap-2">
+                    <span class="w-2 h-6 bg-sky-500 rounded-full"></span>1. 面積資料 (m²)
+                </h2>
+                <button @click="addItem('areas')" class="btn-add">＋ 新增</button>
+            </div>
+            <div class="space-y-6">
+                <div v-for="(item, index) in areas" :key="index" class="relative">
+                    <div class="flex flex-col gap-2">
+                        <div class="flex justify-between items-center">
+                            <label>{{ item.name }}</label>
+                            <button v-if="index >= 5" @click="removeItem('areas', index)" class="text-rose-400 font-bold text-xs">刪除 ✕</button>
+                        </div>
+                        <input v-if="index >= 5" type="text" v-model="item.name" class="!text-left !text-sm !h-10 !mb-1 !bg-slate-100">
+                        <input type="number" v-model="item.m2">
+                        <span class="ping-text">{{ (item.m2 * 0.3025).toFixed(2) }} 坪</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div v-for="section in sections" :key="section.id" class="card">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="font-black text-white text-lg flex items-center gap-2">
+                    <span :class="['w-2 h-6 rounded-full shadow-lg', section.color]"></span>{{ section.title }}
+                </h2>
+                <button @click="addItem(section.id)" class="btn-add">＋ 新增</button>
+            </div>
+            <div v-for="(item, index) in state[section.id]" :key="index" class="input-group">
+                <button v-if="index > 0" @click="removeItem(section.id, index)" class="btn-del">✕</button>
+                <div class="grid grid-cols-3 gap-3 mb-4">
+                    <div class="flex flex-col gap-1"><label>面積</label><input type="number" v-model="item.m2"></div>
+                    <div class="flex flex-col gap-1"><label>分子</label><input type="number" v-model="item.num"></div>
+                    <div class="flex flex-col gap-1"><label>分母</label><input type="number" v-model="item.den"></div>
+                </div>
+                <div v-if="section.id === 'parkings'" class="pt-4 border-t border-white/5 flex flex-col gap-2">
+                    <label>車位單個標價 (萬)</label>
+                    <input type="number" v-model="item.price" style="color: #059669 !important;">
+                </div>
+                <p class="ping-text text-sky-400">小計 {{ getPings(item).toFixed(2) }} 坪</p>
+            </div>
+        </div>
+
+        <div class="card border-sky-500/40">
+            <div class="flex flex-col gap-2 mb-8">
+                <span class="font-black text-white tracking-widest text-sm uppercase">每坪單價預估 (萬)</span>
+                <input type="number" v-model="unitPrice" style="color: #0284c7 !important; font-size: 28px !important; height: 70px !important;">
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+                <div v-for="r in [0.9, 0.85, 0.8, 0.75, 0.7, 0.6]" :key="r" class="bg-slate-900/50 p-4 rounded-2xl flex justify-between items-center border border-white/5">
+                    <span class="text-xs font-bold text-slate-500 italic">{{ Math.round(r*100) }}% 貸款參考</span>
+                    <span class="text-lg font-black text-white">{{ formatPrice(finalPriceWithParking * r) }} <small class="text-xs text-slate-500 ml-1">萬</small></span>
+                </div>
+            </div>
+        </div>
+
+        <button @click="exportImage" class="w-full bg-sky-600 hover:bg-sky-500 text-white py-6 rounded-[2rem] font-black shadow-[0_10px_30px_rgba(14,165,233,0.3)] active:scale-95 transition-all text-xl mb-12">
+            產生報表長圖 (分享用)
+        </button>
+
+        <footer class="text-center text-slate-500 text-[11px] pb-12 tracking-[0.3em]">
+            <p class="font-black text-slate-400 mb-2 uppercase opacity-60">Designed & Developed by Allen</p>
+            <p class="opacity-30 text-[9px]">FANCHIANG.JAN@GMAIL.COM</p>
+        </footer>
+
+    </div>
+
+    <script>
+        const { createApp, ref, computed, reactive } = Vue;
+        createApp({
+            setup() {
+                const rocYear = ref(76);
+                const unitPrice = ref(40);
+                const areas = ref([
+                    { name: '主建物', m2: 112.14 },
+                    { name: '陽台', m2: 15.36 },
+                    { name: '雨遮/花台', m2: 0 },
+                    { name: '露臺', m2: 0 },
+                    { name: '騎樓', m2: 0 }
+                ]);
+                const state = reactive({
+                    amenities: [{ m2: 6165.15, num: 44, den: 10000 }, { m2: 1820.83, num: 32, den: 10000 }],
+                    parkings: [{ m2: 0, num: 0, den: 1, price: 0 }],
+                    lands: [{ m2: 67, num: 1, den: 42 }]
+                });
+
+                const sections = [
+                    { id: 'amenities', title: '2. 公設持分計算', color: 'bg-rose-500' },
+                    { id: 'parkings', title: '3. 車位資料', color: 'bg-emerald-500' },
+                    { id: 'lands', title: '4. 土地持分資料', color: 'bg-sky-500' }
+                ];
+
+                const age = computed(() => {
+                    const y = parseInt(rocYear.value);
+                    return y > 0 ? (2026 - (y + 1911)) : 0;
+                });
+                const getPings = (item) => (item.m2 * (item.num || 0) / (item.den || 1)) * 0.3025;
+
+                const totalAreaPings = computed(() => areas.value.reduce((s, i) => s + (i.m2 * 0.3025), 0));
+                
+                // 計算「陽台+雨遮+露臺+騎樓」總坪數用於比例計算
+                const totalExtraPings = computed(() => {
+                    return areas.value.slice(1).reduce((s, i) => s + (i.m2 * 0.3025), 0);
+                });
+
+                const totalAmenityPings = computed(() => state.amenities.reduce((s, i) => s + getPings(i), 0));
+                const totalParkingPings = computed(() => state.parkings.reduce((s, i) => s + getPings(i), 0));
+                const totalLandPings = computed(() => state.lands.reduce((s, i) => s + getPings(i), 0));
+
+                const totalPingsExclParking = computed(() => totalAreaPings.value + totalAmenityPings.value);
+                
+                // 計算比例
+                const publicRatio = computed(() => {
+                    if (totalPingsExclParking.value === 0) return 0;
+                    return ((totalAmenityPings.value / totalPingsExclParking.value) * 100).toFixed(1);
+                });
+
+                const subRatio = computed(() => {
+                    if (totalPingsExclParking.value === 0) return 0;
+                    return ((totalExtraPings.value / totalPingsExclParking.value) * 100).toFixed(1);
+                });
+
+                const finalPriceWithoutParking = computed(() => totalPingsExclParking.value * unitPrice.value);
+                const totalParkingPrice = computed(() => state.parkings.reduce((s, i) => s + (i.price || 0), 0));
+                const finalPriceWithParking = computed(() => finalPriceWithoutParking.value + totalParkingPrice.value);
+
+                const addItem = (type) => {
+                    const target = type === 'areas' ? areas.value : state[type];
+                    const last = target[target.length - 1];
+                    const newItem = type === 'areas' ? { name: '其他項目', m2: 0 } : 
+                                   type === 'parkings' ? { m2: last.m2, num: last.num, den: last.den, price: 0 } :
+                                   { m2: last.m2, num: last.num, den: last.den };
+                    target.push(newItem);
+                };
+
+                const removeItem = (type, index) => {
+                    const target = type === 'areas' ? areas.value : state[type];
+                    target.splice(index, 1);
+                };
+
+                const formatPrice = (v) => Math.round(v || 0).toLocaleString();
+
+                const exportImage = () => {
+                    const target = document.getElementById('capture-area');
+                    html2canvas(target, { backgroundColor: '#0f172a', scale: 3, borderRadius: 40 }).then(canvas => {
+                        const link = document.createElement('a');
+                        link.download = `Allen房產估價單_${new Date().getTime()}.png`;
+                        link.href = canvas.toDataURL();
+                        link.click();
+                    });
+                };
+
+                return {
+                    rocYear, unitPrice, age, areas, state, sections,
+                    totalPingsExclParking, totalParkingPings, totalLandPings,
+                    finalPriceWithParking, finalPriceWithoutParking,
+                    publicRatio, subRatio,
+                    addItem, removeItem, getPings, formatPrice, exportImage
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
